@@ -1,0 +1,116 @@
+import {
+  IsInt, IsOptional, IsNumber, IsString, IsEnum, Min,
+} from 'class-validator';
+import { Type } from 'class-transformer';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+/* ================= ENUMS ================= */
+
+export enum SalePaymentMode {
+  CASH   = 'cash',
+  UPI    = 'upi',
+  BANK   = 'bank',
+  CREDIT = 'credit',
+}
+
+export enum SaleStatus {
+  PENDING   = 'pending',
+  COMPLETED = 'completed',
+  CANCELLED = 'cancelled',
+  RETURNED  = 'returned',
+}
+
+export enum InvoiceStatus {
+  PENDING   = 'pending',
+  GENERATED = 'generated',
+}
+
+/* ================= CREATE SALE DTO ================= */
+
+export class CreateSaleDto {
+  @ApiPropertyOptional({ example: 1, description: 'Customer ID (optional for walk-in)' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  customerId?: number;
+
+  @ApiProperty({ example: 1, description: 'Location ID' })
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  locationId!: number;
+
+  @ApiPropertyOptional({ example: 1, description: 'Admin/Staff ID' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  adminId?: number;
+
+  @ApiProperty({ example: '2026-05-25', description: 'Sale date (YYYY-MM-DD)' })
+  @IsString()
+  saleDate!: string;
+
+  /* Financials */
+  @ApiPropertyOptional({ example: 65000 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  subtotal?: number;
+
+  @ApiPropertyOptional({ example: 0 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  taxAmount?: number;
+
+  @ApiPropertyOptional({ example: 500 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  discountAmount?: number;
+
+  @ApiProperty({ example: 64500 })
+  @IsNumber()
+  @Min(0)
+  grandTotal!: number;
+
+  @ApiPropertyOptional({ example: 64500 })
+  @IsOptional()
+  @IsNumber()
+  @Min(0)
+  paidAmount?: number;
+
+  /* Payment & Status */
+  @ApiPropertyOptional({ enum: SalePaymentMode, example: SalePaymentMode.CASH })
+  @IsOptional()
+  @IsEnum(SalePaymentMode)
+  paymentMode?: SalePaymentMode;
+
+  @ApiPropertyOptional({ enum: SaleStatus, example: SaleStatus.COMPLETED })
+  @IsOptional()
+  @IsEnum(SaleStatus)
+  status?: SaleStatus;
+
+  @ApiPropertyOptional({ enum: InvoiceStatus, example: InvoiceStatus.PENDING })
+  @IsOptional()
+  @IsEnum(InvoiceStatus)
+  invoiceStatus?: InvoiceStatus;
+
+  @ApiPropertyOptional({ example: 'Handle with care' })
+  @IsOptional()
+  @IsString()
+  remarks?: string;
+
+  @ApiPropertyOptional({
+    description: 'Array of items to sell (by variant and quantity)',
+    example: [{ variantId: 1, quantity: 2, salePrice: 15000 }]
+  })
+  @IsOptional()
+  items?: {
+    variantId: number;
+    quantity: number;
+    salePrice: number;
+  }[];
+}

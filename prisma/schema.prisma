@@ -1,0 +1,609 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ───────────────────────────────────────────────────────────────────
+
+enum ItemStatus {
+  IN_STOCK
+  SOLD
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  ADMIN
+  STAFF
+}
+
+enum AttributeScope {
+  PRODUCT
+  VARIANT
+  ITEM
+}
+
+enum AttributeType {
+  TEXT
+  NUMBER
+  DECIMAL
+  BOOLEAN
+  SELECT
+  MULTISELECT
+  DATE
+}
+
+enum LocationType {
+  SHOP
+  WAREHOUSE
+  OFFICE
+}
+
+enum VendorType {
+  BULK
+  DISTRIBUTOR
+  REFURBISHER
+  OTHER
+}
+
+enum AttendanceStatus {
+  present
+  absent
+  half_day
+  leave
+}
+
+enum PaymentStatus {
+  paid
+  partial
+  unpaid
+}
+
+enum SendStatus {
+  pending
+  sent
+  failed
+}
+
+enum PaymentMode {
+  cash
+  upi
+  bank
+}
+
+enum EmployeeStatus {
+  active
+  inactive
+}
+
+enum ExpenseCategoryStatus {
+  active
+  inactive
+}
+
+// ─── Models ──────────────────────────────────────────────────────────────────
+
+model Condition {
+  id        Int      @id @default(autoincrement())
+  name      String   @unique
+  status    String   @default("active")
+  items     Item[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id          Int        @id @default(autoincrement())
+  name        String
+  slug        String     @unique
+  imageUrl    String?
+  description String?
+  parentId    Int?
+  parent      Category?  @relation("CategoryToParent", fields: [parentId], references: [id], onDelete: SetNull)
+  children    Category[] @relation("CategoryToParent")
+  status      String     @default("active")
+  models      Model[]
+  products    Product[]
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+model Brand {
+  id          Int       @id @default(autoincrement())
+  name        String
+  slug        String    @unique
+  logoUrl     String?
+  bannerUrl   String?
+  description String?
+  status      String    @default("active")
+  models      Model[]
+  products    Product[]
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Model {
+  id         Int       @id @default(autoincrement())
+  name       String
+  slug       String    @unique
+  image      String?
+  brandId    Int
+  brand      Brand     @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  categoryId Int?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  launchYear Int?
+  status     String    @default("active")
+  products   Product[]
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+}
+
+model Product {
+  id            Int                     @id @default(autoincrement())
+  name          String
+  slug          String                  @unique
+  description   String?
+  featuredImage String?
+  brandId       Int?
+  categoryId    Int?
+  modelId       Int?
+  basePrice     Decimal?                @db.Decimal(10, 2)
+  gstPercent    Decimal                 @default(18.00) @db.Decimal(5, 2)
+  status        String                  @default("active")
+  brand         Brand?                  @relation(fields: [brandId], references: [id], onDelete: SetNull)
+  category      Category?               @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  model         Model?                  @relation(fields: [modelId], references: [id], onDelete: SetNull)
+  images        ProductImage[]
+  variants      Variant[]
+  attributes    ProductAttributeValue[]
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+}
+
+model ProductImage {
+  id         Int      @id @default(autoincrement())
+  productId  Int
+  imageUrl   String
+  isFeatured Boolean  @default(false)
+  sortOrder  Int      @default(0)
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model Variant {
+  id              Int                     @id @default(autoincrement())
+  sku             String                  @unique
+  variantKey      String                  @default("")
+  name            String?
+  price           Decimal?                @db.Decimal(10, 2)
+  compareAt       Decimal?                @db.Decimal(10, 2)
+  sellingPrice    Decimal?                @db.Decimal(10, 2)
+  costPrice       Decimal?                @db.Decimal(10, 2)
+  status          String                  @default("active")
+  productId       Int
+  product         Product                 @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attributeValues VariantAttributeValue[]
+  items           Item[]
+  stockSummaries  StockSummary[]
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  @@unique([productId, variantKey])
+}
+
+model Attribute {
+  id            Int                     @id @default(autoincrement())
+  code          String                  @unique
+  label         String
+  dataType      AttributeType
+  scope         AttributeScope
+  isVariant     Boolean                 @default(false)
+  status        String                  @default("active")
+  options       AttributeOption[]
+  productValues ProductAttributeValue[]
+  variantValues VariantAttributeValue[]
+  itemValues    ItemAttributeValue[]
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
+}
+
+model AttributeOption {
+  id            Int                     @id @default(autoincrement())
+  attributeId   Int
+  value         String
+  label         String
+  sortOrder     Int                     @default(0)
+  attribute     Attribute               @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  variantValues VariantAttributeValue[]
+  createdAt     DateTime                @default(now())
+
+  @@unique([attributeId, value])
+}
+
+model ProductAttributeValue {
+  id          Int       @id @default(autoincrement())
+  productId   Int
+  attributeId Int
+  value       String?
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  attribute   Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@unique([productId, attributeId])
+}
+
+model VariantAttributeValue {
+  id          Int              @id @default(autoincrement())
+  variantId   Int
+  attributeId Int
+  optionId    Int?
+  value       String?
+  variant     Variant          @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  attribute   Attribute        @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+  option      AttributeOption? @relation(fields: [optionId], references: [id], onDelete: SetNull)
+
+  @@unique([variantId, attributeId])
+}
+
+model Item {
+  id            Int                  @id @default(autoincrement())
+  serialNo      String               @unique
+  purchasePrice Float?
+  salePrice     Float?
+  status        ItemStatus           @default(IN_STOCK)
+  variantId     Int
+  locationId    Int?
+  conditionId   Int?
+  vendorId      Int?
+  variant       Variant              @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  location      Location?            @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  condition     Condition?           @relation(fields: [conditionId], references: [id])
+  vendor        Vendor?              @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  attributes    ItemAttributeValue[]
+  saleItem      SaleItem?
+  purchaseItem  PurchaseItem?
+  soldAt        DateTime?
+  createdAt     DateTime             @default(now())
+  updatedAt     DateTime             @updatedAt
+}
+
+model ItemAttributeValue {
+  id          Int       @id @default(autoincrement())
+  itemId      Int
+  attributeId Int
+  value       String
+  item        Item      @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  attribute   Attribute @relation(fields: [attributeId], references: [id], onDelete: Cascade)
+
+  @@unique([itemId, attributeId])
+}
+
+model Customer {
+  id        Int            @id @default(autoincrement())
+  name      String
+  phone     String?        @unique
+  email     String?
+  address   String?
+  status    String         @default("active")
+  sales     Sale[]
+  invoices  Invoice[]
+  notes     CustomerNote[]
+  purchases Purchase[]
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+model Vendor {
+  id         Int        @id @default(autoincrement())
+  name       String
+  phone      String?    @unique
+  email      String?
+  address    String?
+  type       VendorType @default(OTHER)
+  gstNo      String?
+  locationId Int?
+  status     String     @default("active")
+  location   Location?  @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  purchases  Purchase[]
+  items      Item[]
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+}
+
+model Purchase {
+  id            Int            @id @default(autoincrement())
+  invoiceNo     String?
+  purchaseDate  DateTime       @default(now())
+  totalAmount   Decimal        @default(0) @db.Decimal(10, 2)
+  paidAmount    Decimal        @default(0) @db.Decimal(10, 2)
+  paymentMode   String         @default("cash")
+  status        String         @default("pending")
+  remarks       String?
+  vendorId      Int?
+  locationId    Int?
+  customerId    Int?
+  vendor        Vendor?        @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  location      Location?      @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  purchaseItems PurchaseItem[]
+  createdAt     DateTime       @default(now())
+}
+
+model PurchaseItem {
+  id            Int      @id @default(autoincrement())
+  purchaseId    Int
+  itemId        Int      @unique
+  quantity      Int      @default(1)
+  purchasePrice Decimal? @db.Decimal(10, 2)
+  sellingPrice  Decimal? @db.Decimal(10, 2)
+  purchase      Purchase @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  item          Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+}
+
+model Sale {
+  id             Int        @id @default(autoincrement())
+  customerId     Int?
+  locationId     Int?
+  adminId        Int?
+  notes          String?
+  total          Decimal    @default(0) @db.Decimal(10, 2)
+  subtotal       Decimal    @default(0) @db.Decimal(10, 2)
+  taxAmount      Decimal    @default(0) @db.Decimal(10, 2)
+  discountAmount Decimal    @default(0) @db.Decimal(10, 2)
+  grandTotal     Decimal    @default(0) @db.Decimal(10, 2)
+  paidAmount     Decimal    @default(0) @db.Decimal(10, 2)
+  paymentMode    String     @default("cash")
+  status         String     @default("completed")
+  saleDate       DateTime   @default(now())
+  remarks        String?
+  invoiceStatus  String     @default("pending")
+  customer       Customer?  @relation(fields: [customerId], references: [id])
+  location       Location?  @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  admin          Admin?     @relation(fields: [adminId], references: [id])
+  saleItems      SaleItem[]
+  payments       Payment[]
+  invoices       Invoice[]
+  createdAt      DateTime   @default(now())
+}
+
+model SaleItem {
+  id        Int     @id @default(autoincrement())
+  saleId    Int
+  itemId    Int     @unique
+  salePrice Decimal @db.Decimal(10, 2)
+  price     Decimal @default(0) @db.Decimal(10, 2)
+  sale      Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  item      Item    @relation(fields: [itemId], references: [id], onDelete: Cascade)
+}
+
+model Payment {
+  id        Int     @id @default(autoincrement())
+  saleId    Int
+  amount    Decimal @db.Decimal(10, 2)
+  method    String  @default("cash")
+  reference String?
+  sale      Sale    @relation(fields: [saleId], references: [id], onDelete: Cascade)
+}
+
+model Invoice {
+  id             Int                    @id @default(autoincrement())
+  saleId         Int
+  invoiceNumber  String                 @unique
+  customerId     Int
+  locationId     Int?
+  invoiceDate    DateTime?
+  subtotal       Decimal?               @db.Decimal(10, 2)
+  taxAmount      Decimal?               @db.Decimal(10, 2)
+  discountAmount Decimal?               @db.Decimal(10, 2)
+  grandTotal     Decimal?               @db.Decimal(10, 2)
+  status         String                 @default("DRAFT")
+  paymentStatus  PaymentStatus          @default(unpaid)
+  pdfPath        String?
+  notes          String?
+  // FIX: Cascade — Invoice auto-deletes when Sale or Customer is deleted
+  sale           Sale                   @relation(fields: [saleId], references: [id], onDelete: Cascade)
+  customer       Customer               @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  location       Location?              @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  communications InvoiceCommunication[]
+  createdAt      DateTime               @default(now())
+}
+
+model InvoiceCommunication {
+  id              Int        @id @default(autoincrement())
+  invoiceId       Int
+  channel         String
+  recipient       String?
+  message         String?
+  responseMessage String?
+  status          String     @default("PENDING")
+  sendStatus      SendStatus @default(pending)
+  sentAt          DateTime?
+  // FIX: Cascade — communication auto-deletes when Invoice is deleted
+  invoice         Invoice    @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+}
+
+model DailySale {
+  id            Int      @id @default(autoincrement())
+  date          DateTime
+  locationId    Int
+  totalSales    Decimal  @default(0) @db.Decimal(10, 2)
+  totalOrders   Int      @default(0)
+  totalPayments Decimal  @default(0) @db.Decimal(10, 2)
+  totalProfit   Decimal  @default(0) @db.Decimal(10, 2)
+  location      Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  createdAt     DateTime @default(now())
+
+  @@unique([date, locationId])
+}
+
+model ProfitLoss {
+  id            Int       @id @default(autoincrement())
+  date          DateTime
+  locationId    Int?
+  totalRevenue  Decimal   @default(0) @db.Decimal(10, 2)
+  totalCost     Decimal   @default(0) @db.Decimal(10, 2)
+  totalExpenses Decimal   @default(0) @db.Decimal(10, 2)
+  totalSales    Decimal   @default(0) @db.Decimal(10, 2)
+  totalPurchase Decimal   @default(0) @db.Decimal(10, 2)
+  otherExpense  Decimal   @default(0) @db.Decimal(10, 2)
+  grossProfit   Decimal   @default(0) @db.Decimal(10, 2)
+  netProfit     Decimal   @default(0) @db.Decimal(10, 2)
+  notes         String?
+  remarks       String?
+  location      Location? @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  createdAt     DateTime  @default(now())
+}
+
+model StockSummary {
+  id             Int      @id @default(autoincrement())
+  variantId      Int
+  locationId     Int
+  quantity       Int      @default(0)
+  openingStock   Int      @default(0)
+  purchasedStock Int      @default(0)
+  soldStock      Int      @default(0)
+  returnedStock  Int      @default(0)
+  closingStock   Int      @default(0)
+  variant        Variant  @relation(fields: [variantId], references: [id], onDelete: Cascade)
+  location       Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  updatedAt      DateTime @updatedAt
+
+  @@unique([variantId, locationId])
+}
+
+model Employee {
+  id           Int                  @id @default(autoincrement())
+  employeeCode String?              @unique
+  name         String
+  mobile       String?
+  email        String?
+  address      String?
+  designation  String?
+  salary       Decimal?             @db.Decimal(10, 2)
+  joiningDate  DateTime?
+  locationId   Int?
+  status       String               @default("active")
+  location     Location?            @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  attendance   EmployeeAttendance[]
+  createdAt    DateTime             @default(now())
+}
+
+model EmployeeAttendance {
+  id             Int              @id @default(autoincrement())
+  employeeId     Int
+  attendanceDate DateTime
+  checkIn        String?
+  checkOut       String?
+  status         AttendanceStatus @default(present)
+  remarks        String?
+  employee       Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([employeeId, attendanceDate])
+}
+
+model CustomerNote {
+  id         Int      @id @default(autoincrement())
+  customerId Int
+  note       String
+  adminId    Int?
+  customer   Customer @relation(fields: [customerId], references: [id])
+  admin      Admin?   @relation(fields: [adminId], references: [id])
+  createdAt  DateTime @default(now())
+}
+
+model ExpenseCategory {
+  id          Int                   @id @default(autoincrement())
+  name        String
+  description String?
+  status      ExpenseCategoryStatus @default(active)
+  expenses    OtherExpense[]
+}
+
+model OtherExpense {
+  id          Int             @id @default(autoincrement())
+  categoryId  Int
+  locationId  Int?
+  amount      Decimal         @db.Decimal(10, 2)
+  date        DateTime
+  paymentMode PaymentMode     @default(cash)
+  description String?
+  remarks     String?
+  adminId     Int?
+  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
+  location    Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  admin       Admin?          @relation(fields: [adminId], references: [id])
+  createdAt   DateTime        @default(now())
+}
+
+model CmsPage {
+  id        Int      @id @default(autoincrement())
+  title     String
+  slug      String   @unique
+  content   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Admin {
+  id            Int            @id @default(autoincrement())
+  email         String         @unique
+  password      String
+  name          String?
+  role          AdminRole      @default(ADMIN)
+  isActive      Boolean        @default(true)
+  customerNotes CustomerNote[]
+  otherExpenses OtherExpense[]
+  sales         Sale[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model State {
+  id        Int        @id @default(autoincrement())
+  name      String
+  code      String?    @unique
+  status    String     @default("active")
+  cities    City[]
+  locations Location[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model City {
+  id        Int        @id @default(autoincrement())
+  name      String
+  code      String?
+  stateId   Int
+  status    String     @default("active")
+  state     State      @relation(fields: [stateId], references: [id], onDelete: Cascade)
+  locations Location[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model Location {
+  id             Int            @id @default(autoincrement())
+  name           String
+  type           String         @default("SHOP")
+  address        String?
+  status         String         @default("active")
+  stateId        Int?
+  state          State?         @relation(fields: [stateId], references: [id], onDelete: SetNull)
+  cityId         Int?
+  city           City?          @relation(fields: [cityId], references: [id], onDelete: SetNull)
+  employees      Employee[]
+  stockSummaries StockSummary[]
+  dailySales     DailySale[]
+  otherExpenses  OtherExpense[]
+  sales          Sale[]
+  invoices       Invoice[]
+  profitLoss     ProfitLoss[]
+  items          Item[]
+  purchases      Purchase[]
+  vendors        Vendor[]
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+}
