@@ -39,3 +39,6 @@ coverage/
 
 # TypeScript cache
 *.tsbuildinfo
+
+# SQL dumps
+*.sql

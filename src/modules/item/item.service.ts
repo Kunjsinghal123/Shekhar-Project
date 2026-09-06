@@ -11,7 +11,7 @@ export class ItemService {
     return {
       variant: {
         include: {
-          product: { select: { id: true, name: true } },
+          product: { select: { id: true, name: true, brandId: true, brand: { select: { id: true, name: true } } } },
           attributeValues: { include: { attribute: true, option: true } },
         },
       },

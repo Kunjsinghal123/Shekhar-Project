@@ -282,54 +282,57 @@ model ItemAttributeValue {
 }
 
 model Customer {
-  id        Int            @id @default(autoincrement())
-  name      String
-  phone     String?        @unique
-  email     String?
-  address   String?
-  status    String         @default("active")
-  sales     Sale[]
-  invoices  Invoice[]
-  notes     CustomerNote[]
-  purchases Purchase[]
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id               Int               @id @default(autoincrement())
+  name             String
+  phone            String?           @unique
+  email            String?
+  address          String?
+  status           String            @default("active")
+  sales            Sale[]
+  invoices         Invoice[]
+  notes            CustomerNote[]
+  purchases        Purchase[]
+  customerPayments CustomerPayment[]
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
 }
 
 model Vendor {
-  id         Int        @id @default(autoincrement())
-  name       String
-  phone      String?    @unique
-  email      String?
-  address    String?
-  type       VendorType @default(OTHER)
-  gstNo      String?
-  locationId Int?
-  status     String     @default("active")
-  location   Location?  @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  purchases  Purchase[]
-  items      Item[]
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
+  id             Int             @id @default(autoincrement())
+  name           String
+  phone          String?         @unique
+  email          String?
+  address        String?
+  type           VendorType      @default(OTHER)
+  gstNo          String?
+  locationId     Int?
+  status         String          @default("active")
+  location       Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  purchases      Purchase[]
+  items          Item[]
+  vendorPayments VendorPayment[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 }
 
 model Purchase {
-  id            Int            @id @default(autoincrement())
-  invoiceNo     String?
-  purchaseDate  DateTime       @default(now())
-  totalAmount   Decimal        @default(0) @db.Decimal(10, 2)
-  paidAmount    Decimal        @default(0) @db.Decimal(10, 2)
-  paymentMode   String         @default("cash")
-  status        String         @default("pending")
-  remarks       String?
-  vendorId      Int?
-  locationId    Int?
-  customerId    Int?
-  vendor        Vendor?        @relation(fields: [vendorId], references: [id], onDelete: SetNull)
-  location      Location?      @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  customer      Customer?      @relation(fields: [customerId], references: [id], onDelete: SetNull)
-  purchaseItems PurchaseItem[]
-  createdAt     DateTime       @default(now())
+  id             Int             @id @default(autoincrement())
+  invoiceNo      String?
+  purchaseDate   DateTime        @default(now())
+  totalAmount    Decimal         @default(0) @db.Decimal(10, 2)
+  paidAmount     Decimal         @default(0) @db.Decimal(10, 2)
+  paymentMode    String          @default("cash")
+  status         String          @default("pending")
+  remarks        String?
+  vendorId       Int?
+  locationId     Int?
+  customerId     Int?
+  vendor         Vendor?         @relation(fields: [vendorId], references: [id], onDelete: SetNull)
+  location       Location?       @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  customer       Customer?       @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  purchaseItems  PurchaseItem[]
+  vendorPayments VendorPayment[]
+  createdAt      DateTime        @default(now())
 }
 
 model PurchaseItem {
@@ -344,29 +347,30 @@ model PurchaseItem {
 }
 
 model Sale {
-  id             Int        @id @default(autoincrement())
-  customerId     Int?
-  locationId     Int?
-  adminId        Int?
-  notes          String?
-  total          Decimal    @default(0) @db.Decimal(10, 2)
-  subtotal       Decimal    @default(0) @db.Decimal(10, 2)
-  taxAmount      Decimal    @default(0) @db.Decimal(10, 2)
-  discountAmount Decimal    @default(0) @db.Decimal(10, 2)
-  grandTotal     Decimal    @default(0) @db.Decimal(10, 2)
-  paidAmount     Decimal    @default(0) @db.Decimal(10, 2)
-  paymentMode    String     @default("cash")
-  status         String     @default("completed")
-  saleDate       DateTime   @default(now())
-  remarks        String?
-  invoiceStatus  String     @default("pending")
-  customer       Customer?  @relation(fields: [customerId], references: [id])
-  location       Location?  @relation(fields: [locationId], references: [id], onDelete: SetNull)
-  admin          Admin?     @relation(fields: [adminId], references: [id])
-  saleItems      SaleItem[]
-  payments       Payment[]
-  invoices       Invoice[]
-  createdAt      DateTime   @default(now())
+  id               Int               @id @default(autoincrement())
+  customerId       Int?
+  locationId       Int?
+  adminId          Int?
+  notes            String?
+  total            Decimal           @default(0) @db.Decimal(10, 2)
+  subtotal         Decimal           @default(0) @db.Decimal(10, 2)
+  taxAmount        Decimal           @default(0) @db.Decimal(10, 2)
+  discountAmount   Decimal           @default(0) @db.Decimal(10, 2)
+  grandTotal       Decimal           @default(0) @db.Decimal(10, 2)
+  paidAmount       Decimal           @default(0) @db.Decimal(10, 2)
+  paymentMode      String            @default("cash")
+  status           String            @default("completed")
+  saleDate         DateTime          @default(now())
+  remarks          String?
+  invoiceStatus    String            @default("pending")
+  customer         Customer?         @relation(fields: [customerId], references: [id])
+  location         Location?         @relation(fields: [locationId], references: [id], onDelete: SetNull)
+  admin            Admin?            @relation(fields: [adminId], references: [id])
+  saleItems        SaleItem[]
+  payments         Payment[]
+  invoices         Invoice[]
+  customerPayments CustomerPayment[]
+  createdAt        DateTime          @default(now())
 }
 
 model SaleItem {
@@ -557,6 +561,7 @@ model Admin {
   customerNotes CustomerNote[]
   otherExpenses OtherExpense[]
   sales         Sale[]
+  auditLogs     AuditLog[]
   createdAt     DateTime       @default(now())
   updatedAt     DateTime       @updatedAt
 }
@@ -606,4 +611,47 @@ model Location {
   vendors        Vendor[]
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
+}
+
+model AuditLog {
+  id          Int      @id @default(autoincrement())
+  adminId     Int?
+  adminName   String?
+  adminEmail  String?
+  action      String
+  entity      String
+  entityId    Int?
+  description String?
+  details     Json?
+  ipAddress   String?
+  createdAt   DateTime @default(now())
+  admin       Admin?   @relation(fields: [adminId], references: [id], onDelete: SetNull)
+}
+
+model CustomerPayment {
+  id          Int       @id @default(autoincrement())
+  customerId  Int
+  saleId      Int?
+  amount      Decimal   @db.Decimal(10, 2)
+  paymentMode String    @default("cash")
+  reference   String?
+  remarks     String?
+  paymentDate DateTime  @default(now())
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  sale        Sale?     @relation(fields: [saleId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
+}
+
+model VendorPayment {
+  id          Int       @id @default(autoincrement())
+  vendorId    Int
+  purchaseId  Int?
+  amount      Decimal   @db.Decimal(10, 2)
+  paymentMode String    @default("cash")
+  reference   String?
+  remarks     String?
+  paymentDate DateTime  @default(now())
+  vendor      Vendor    @relation(fields: [vendorId], references: [id], onDelete: Cascade)
+  purchase    Purchase? @relation(fields: [purchaseId], references: [id], onDelete: SetNull)
+  createdAt   DateTime  @default(now())
 }

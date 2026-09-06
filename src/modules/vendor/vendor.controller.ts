@@ -31,6 +31,23 @@ export class VendorController {
     return { success: true, count: data.length, data };
   }
 
+  @Get(':id/ledger')
+  @ApiOperation({ summary: 'Get detailed accounts payable ledger for vendor' })
+  async getLedger(@Param('id', ParseIntPipe) id: number) {
+    const data = await this.service.getLedger(id);
+    return { success: true, data };
+  }
+
+  @Post(':id/payments')
+  @ApiOperation({ summary: 'Record payment made to vendor' })
+  async addPayment(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: { amount: number; paymentMode?: string; reference?: string; remarks?: string },
+  ) {
+    const data = await this.service.addPayment(id, dto);
+    return { success: true, message: 'Vendor payment recorded successfully', data };
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get vendor by ID' })
   async findOne(@Param('id', ParseIntPipe) id: number) {

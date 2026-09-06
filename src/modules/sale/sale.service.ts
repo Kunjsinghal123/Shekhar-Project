@@ -5,16 +5,39 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateSaleDto, SaleStatus, InvoiceStatus } from './dto/create-sale.dto';
 import { UpdateSaleDto } from './dto/update-sale.dto';
 
+import { AuditLogService } from '../audit-log/audit-log.service';
+
 @Injectable()
 export class SaleService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly auditLog: AuditLogService,
+  ) {}
 
   private get include() {
     return {
       customer: { select: { id: true, name: true, phone: true, email: true } },
       location: { select: { id: true, name: true } },
       admin:    { select: { id: true, name: true, email: true } },
-      saleItems: { include: { item: { include: { variant: { include: { product: true } } } } } },
+      saleItems: {
+        include: {
+          item: {
+            include: {
+              variant: { include: { product: { include: { brand: true } } } },
+              vendor: { select: { id: true, name: true } },
+              purchaseItem: {
+                include: {
+                  purchase: {
+                    include: {
+                      vendor: { select: { id: true, name: true } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
     };
   }
 
@@ -61,8 +84,17 @@ export class SaleService {
 
       if (dto.items && dto.items.length > 0) {
         for (const itemReq of dto.items) {
+          const whereCondition: any = {
+            variantId: itemReq.variantId,
+            locationId: dto.locationId,
+            status: 'IN_STOCK',
+          };
+          if (itemReq.vendorId) {
+            whereCondition.vendorId = Number(itemReq.vendorId);
+          }
+
           const availableItems = await tx.item.findMany({
-            where: { variantId: itemReq.variantId, locationId: dto.locationId, status: 'IN_STOCK' },
+            where: whereCondition,
             take: itemReq.quantity,
           });
 
@@ -104,10 +136,21 @@ export class SaleService {
         }
       }
 
-      return tx.sale.findUnique({
+      const result = await tx.sale.findUnique({
         where: { id: sale.id },
         include: this.include,
       });
+
+      await this.auditLog.log({
+        adminId: dto.adminId,
+        action: 'CREATE',
+        entity: 'Sale',
+        entityId: sale.id,
+        description: `Created Sale #${sale.id} (Grand Total: £${grandTotal})`,
+        details: { customerId: dto.customerId, grandTotal, itemsCount: dto.items?.length || 0 },
+      });
+
+      return result;
     });
   }
 
@@ -139,11 +182,7 @@ export class SaleService {
             }
           : {}),
       },
-      include: {
-        customer: true,
-        location: true,
-        saleItems: { include: { item: { include: { variant: { include: { product: true } } } } } },
-      },
+      include: this.include,
       orderBy: { id: 'desc' },
       take: filters?.limit,
     });
@@ -163,7 +202,7 @@ export class SaleService {
   /* ================= UPDATE ================= */
 
   async update(id: number, dto: UpdateSaleDto) {
-    await this.findOne(id);
+    const sale = await this.findOne(id);
 
     if (dto.customerId) {
       const customer = await this.prisma.customer.findUnique({ where: { id: dto.customerId } });
@@ -175,23 +214,115 @@ export class SaleService {
       if (!loc) throw new NotFoundException(`Location #${dto.locationId} not found`);
     }
 
-    return this.prisma.sale.update({
-      where: { id },
-      data: {
-        ...(dto.customerId     !== undefined && { customerId:     dto.customerId ?? null }),
-        ...(dto.locationId     !== undefined && { locationId:     dto.locationId }),
-        ...(dto.saleDate       !== undefined && { saleDate:       new Date(dto.saleDate) }),
-        ...(dto.subtotal       !== undefined && { subtotal:       dto.subtotal }),
-        ...(dto.taxAmount      !== undefined && { taxAmount:      dto.taxAmount }),
-        ...(dto.discountAmount !== undefined && { discountAmount: dto.discountAmount }),
-        ...(dto.grandTotal     !== undefined && { grandTotal:     dto.grandTotal }),
-        ...(dto.paidAmount     !== undefined && { paidAmount:     dto.paidAmount }),
-        ...(dto.paymentMode    !== undefined && { paymentMode:    dto.paymentMode }),
-        ...(dto.status         !== undefined && { status:         dto.status }),
-        ...(dto.invoiceStatus  !== undefined && { invoiceStatus:  dto.invoiceStatus }),
-        ...(dto.remarks        !== undefined && { remarks:        dto.remarks }),
-      },
-      include: this.include,
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Update basic fields
+      const updatedSale = await tx.sale.update({
+        where: { id },
+        data: {
+          ...(dto.customerId !== undefined && { customerId: dto.customerId ?? null }),
+          ...(dto.locationId !== undefined && { locationId: dto.locationId }),
+          ...(dto.saleDate !== undefined && { saleDate: new Date(dto.saleDate) }),
+          ...(dto.subtotal !== undefined && { subtotal: dto.subtotal }),
+          ...(dto.taxAmount !== undefined && { taxAmount: dto.taxAmount }),
+          ...(dto.discountAmount !== undefined && { discountAmount: dto.discountAmount }),
+          ...(dto.grandTotal !== undefined && { grandTotal: dto.grandTotal }),
+          ...(dto.paidAmount !== undefined && { paidAmount: dto.paidAmount }),
+          ...(dto.paymentMode !== undefined && { paymentMode: dto.paymentMode }),
+          ...(dto.status !== undefined && { status: dto.status }),
+          ...(dto.invoiceStatus !== undefined && { invoiceStatus: dto.invoiceStatus }),
+          ...(dto.remarks !== undefined && { remarks: dto.remarks }),
+        },
+      });
+
+      // 2. Reconcile Items
+      if (dto.items) {
+        // Find existing sale items and revert them
+        const existingSaleItems = sale.saleItems;
+        const variantsToRecalculate = new Set<number>();
+        
+        for (const saleItem of existingSaleItems) {
+          variantsToRecalculate.add(saleItem.item.variantId);
+          // Revert Item back to IN_STOCK
+          await tx.item.update({
+            where: { id: saleItem.itemId },
+            data: { status: 'IN_STOCK', soldAt: null },
+          });
+          // Delete SaleItem
+          await tx.saleItem.delete({ where: { id: saleItem.id } });
+        }
+
+        // Apply new items
+        const locId = dto.locationId ?? sale.locationId;
+        if (locId) {
+          for (const itemReq of dto.items) {
+            variantsToRecalculate.add(itemReq.variantId);
+            
+            const availableItems = await tx.item.findMany({
+              where: { variantId: itemReq.variantId, locationId: locId, status: 'IN_STOCK' },
+              take: itemReq.quantity,
+            });
+
+            if (availableItems.length < itemReq.quantity) {
+              throw new BadRequestException(`Quantity is not available in stock for variant #${itemReq.variantId}`);
+            }
+
+            for (const item of availableItems) {
+              // Update item to SOLD
+              await tx.item.update({
+                where: { id: item.id },
+                data: { status: 'SOLD', soldAt: new Date() },
+              });
+
+              // Create SaleItem
+              await tx.saleItem.create({
+                data: {
+                  saleId: sale.id,
+                  itemId: item.id,
+                  salePrice: itemReq.salePrice,
+                  price: itemReq.salePrice,
+                },
+              });
+            }
+          }
+
+          // Recalculate stock for all involved variants
+          for (const vId of variantsToRecalculate) {
+            const count = await tx.item.count({
+              where: { variantId: vId, locationId: locId, status: 'IN_STOCK' },
+            });
+            const soldCount = await tx.item.count({
+              where: { variantId: vId, locationId: locId, status: 'SOLD' },
+            });
+
+            await tx.stockSummary.upsert({
+              where: { variantId_locationId: { variantId: vId, locationId: locId } },
+              update: { quantity: count, soldStock: soldCount, updatedAt: new Date() },
+              create: { variantId: vId, locationId: locId, quantity: count, soldStock: soldCount },
+            });
+          }
+          
+          if (dto.locationId !== undefined && sale.locationId && sale.locationId !== locId) {
+            for (const vId of variantsToRecalculate) {
+              const count = await tx.item.count({
+                where: { variantId: vId, locationId: sale.locationId, status: 'IN_STOCK' },
+              });
+              const soldCount = await tx.item.count({
+                where: { variantId: vId, locationId: sale.locationId, status: 'SOLD' },
+              });
+              await tx.stockSummary.upsert({
+                where: { variantId_locationId: { variantId: vId, locationId: sale.locationId } },
+                update: { quantity: count, soldStock: soldCount, updatedAt: new Date() },
+                create: { variantId: vId, locationId: sale.locationId, quantity: count, soldStock: soldCount },
+              });
+            }
+          }
+        }
+      }
+
+      return tx.sale.findUnique({
+        where: { id: updatedSale.id },
+        include: this.include,
+      });
     });
   }
 

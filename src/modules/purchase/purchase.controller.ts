@@ -1,9 +1,10 @@
 import {
-  Controller, Get, Post, Body, Param, Delete,
+  Controller, Get, Post, Body, Param, Delete, Patch,
   ParseIntPipe, UseGuards, HttpCode, HttpStatus, Query
 } from '@nestjs/common';
 import { PurchaseService } from './purchase.service';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
+import { UpdatePurchaseDto } from './dto/update-purchase.dto';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ApiTags, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 
@@ -61,5 +62,11 @@ export class PurchaseController {
   async remove(@Param('id', ParseIntPipe) id: number) {
     await this.service.remove(id);
     return { success: true, message: 'Purchase deleted' };
+  }
+
+  @Patch(':id')
+  async update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePurchaseDto) {
+    const data = await this.service.update(id, dto);
+    return { success: true, message: 'Purchase updated successfully', data };
   }
 }

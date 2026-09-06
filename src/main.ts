@@ -24,7 +24,6 @@ async function bootstrap() {
   );
 
   app.enableCors({
-    //origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
     origin: true,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreatePurchaseDto } from './dto/create-purchase.dto';
+import { UpdatePurchaseDto } from './dto/update-purchase.dto';
 
 @Injectable()
 export class PurchaseService {
@@ -163,6 +164,183 @@ export class PurchaseService {
 
       return tx.purchase.findUnique({
         where: { id: purchase.id },
+        include: this.include,
+      });
+    });
+  }
+
+  async update(id: number, dto: UpdatePurchaseDto) {
+    const purchase = await this.findOne(id);
+
+    if (dto.vendorId) {
+      const vendor = await this.prisma.vendor.findUnique({ where: { id: dto.vendorId } });
+      if (!vendor) throw new NotFoundException('Vendor not found');
+    }
+
+    if (dto.locationId) {
+      const location = await this.prisma.location.findUnique({ where: { id: dto.locationId } });
+      if (!location) throw new NotFoundException('Location not found');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      // 1. Update basic fields
+      const updatedPurchase = await tx.purchase.update({
+        where: { id },
+        data: {
+          ...(dto.vendorId !== undefined && { vendorId: dto.vendorId ?? null }),
+          ...(dto.customerId !== undefined && { customerId: dto.customerId ?? null }),
+          ...(dto.locationId !== undefined && { locationId: dto.locationId ?? null }),
+          ...(dto.purchaseDate !== undefined && { purchaseDate: dto.purchaseDate ? new Date(dto.purchaseDate) : new Date() }),
+          ...(dto.invoiceNo !== undefined && { invoiceNo: dto.invoiceNo ?? null }),
+          ...(dto.totalAmount !== undefined && { totalAmount: dto.totalAmount }),
+          ...(dto.paidAmount !== undefined && { paidAmount: dto.paidAmount }),
+          ...(dto.paymentMode !== undefined && { paymentMode: dto.paymentMode }),
+          ...(dto.status !== undefined && { status: dto.status }),
+          ...(dto.remarks !== undefined && { remarks: dto.remarks ?? null }),
+        },
+      });
+
+      // 2. Reconcile items if provided
+      if (dto.items) {
+        const oldItems = purchase.purchaseItems;
+        const oldVariantGroups = new Map<number, typeof oldItems>();
+        for (const pi of oldItems) {
+          const vId = pi.item.variantId;
+          if (!oldVariantGroups.has(vId)) oldVariantGroups.set(vId, []);
+          oldVariantGroups.get(vId)!.push(pi);
+        }
+
+        const newVariantGroups = new Map<number, (typeof dto.items)[0]>();
+        for (const item of dto.items) {
+          const vId = item.variantId;
+          // If a variant appears multiple times in dto.items, sum the quantity
+          if (!newVariantGroups.has(vId)) {
+            newVariantGroups.set(vId, { ...item, quantity: item.quantity ?? 1 });
+          } else {
+            newVariantGroups.get(vId)!.quantity = (newVariantGroups.get(vId)!.quantity ?? 1) + (item.quantity ?? 1);
+          }
+        }
+
+        const allVariantIds = new Set([...oldVariantGroups.keys(), ...newVariantGroups.keys()]);
+        const locId = dto.locationId ?? purchase.locationId;
+
+        for (const vId of allVariantIds) {
+          const oldPis = oldVariantGroups.get(vId) || [];
+          const newReq = newVariantGroups.get(vId);
+          const oldQty = oldPis.length;
+          const newQty = newReq?.quantity || 0;
+
+          // If quantity decreased, we must delete some items.
+          if (newQty < oldQty) {
+            const qtyToRemove = oldQty - newQty;
+            const unsoldItems = oldPis.filter(pi => pi.item.status === 'IN_STOCK');
+            if (unsoldItems.length < qtyToRemove) {
+              throw new BadRequestException(`Cannot decrease quantity for variant #${vId}: some items have already been sold.`);
+            }
+            // Delete the exact number of unsold items
+            const itemsToDelete = unsoldItems.slice(0, qtyToRemove);
+            for (const pi of itemsToDelete) {
+              await tx.item.delete({ where: { id: pi.itemId } });
+            }
+          }
+
+          // If quantity increased, we must create new items.
+          if (newQty > oldQty) {
+            const qtyToAdd = newQty - oldQty;
+            for (let i = 0; i < qtyToAdd; i++) {
+              const randomStr = Math.random().toString(36).substring(2, 6).toUpperCase();
+              const finalSerialNo = `TRK-${Date.now().toString().slice(-6)}-${randomStr}`;
+
+              const newItem = await tx.item.create({
+                data: {
+                  serialNo: finalSerialNo,
+                  variantId: vId,
+                  locationId: locId,
+                  purchasePrice: newReq!.purchasePrice,
+                  salePrice: newReq!.sellingPrice ?? null,
+                  vendorId: newReq!.vendorId ?? updatedPurchase.vendorId,
+                  status: 'IN_STOCK',
+                },
+              });
+
+              await tx.purchaseItem.create({
+                data: {
+                  purchaseId: purchase.id,
+                  itemId: newItem.id,
+                  quantity: 1,
+                  purchasePrice: newReq!.purchasePrice,
+                  sellingPrice: newReq!.sellingPrice ?? null,
+                },
+              });
+            }
+          }
+
+          // If prices changed, we should update the prices of the remaining old items
+          if (newReq && (newQty > 0) && oldQty > 0) {
+            const itemsToKeep = oldPis.slice(0, Math.min(oldQty, newQty));
+            for (const pi of itemsToKeep) {
+              const oldPurchasePrice = pi.purchasePrice ? Number(pi.purchasePrice) : undefined;
+              const oldSellingPrice = pi.sellingPrice ? Number(pi.sellingPrice) : undefined;
+              if (oldPurchasePrice !== newReq.purchasePrice || oldSellingPrice !== newReq.sellingPrice) {
+                await tx.purchaseItem.update({
+                  where: { id: pi.id },
+                  data: {
+                    purchasePrice: newReq.purchasePrice,
+                    sellingPrice: newReq.sellingPrice ?? null,
+                  },
+                });
+                await tx.item.update({
+                  where: { id: pi.itemId },
+                  data: {
+                    purchasePrice: newReq.purchasePrice,
+                    salePrice: newReq.sellingPrice ?? null,
+                    vendorId: newReq.vendorId ?? updatedPurchase.vendorId,
+                    locationId: locId,
+                  },
+                });
+              } else if (dto.locationId !== undefined && pi.item.locationId !== dto.locationId) {
+                // Just update location if changed
+                await tx.item.update({
+                  where: { id: pi.itemId },
+                  data: { locationId: locId },
+                });
+              }
+            }
+          }
+
+          // Finally, recalculate stock for this variant at this location (and old location if it changed)
+          if (locId) {
+            const count = await tx.item.count({
+              where: { variantId: vId, locationId: locId, status: 'IN_STOCK' },
+            });
+            const soldCount = await tx.item.count({
+              where: { variantId: vId, locationId: locId, status: 'SOLD' },
+            });
+            await tx.stockSummary.upsert({
+              where: { variantId_locationId: { variantId: vId, locationId: locId } },
+              update: { quantity: count, soldStock: soldCount, updatedAt: new Date() },
+              create: { variantId: vId, locationId: locId, quantity: count, soldStock: soldCount },
+            });
+          }
+          if (dto.locationId !== undefined && purchase.locationId && purchase.locationId !== locId) {
+            // Also update old location stock
+            const count = await tx.item.count({
+              where: { variantId: vId, locationId: purchase.locationId, status: 'IN_STOCK' },
+            });
+            const soldCount = await tx.item.count({
+              where: { variantId: vId, locationId: purchase.locationId, status: 'SOLD' },
+            });
+            await tx.stockSummary.upsert({
+              where: { variantId_locationId: { variantId: vId, locationId: purchase.locationId } },
+              update: { quantity: count, soldStock: soldCount, updatedAt: new Date() },
+              create: { variantId: vId, locationId: purchase.locationId, quantity: count, soldStock: soldCount },
+            });
+          }
+        }
+      }
+
+      return tx.purchase.findUnique({
+        where: { id: updatedPurchase.id },
         include: this.include,
       });
     });

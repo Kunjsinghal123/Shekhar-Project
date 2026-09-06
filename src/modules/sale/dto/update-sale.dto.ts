@@ -74,4 +74,15 @@ export class UpdateSaleDto {
   @IsOptional()
   @IsString()
   remarks?: string;
+
+  @ApiPropertyOptional({
+    description: 'Array of items to sell (by variant and quantity)',
+    example: [{ variantId: 1, quantity: 2, salePrice: 15000 }]
+  })
+  @IsOptional()
+  items?: {
+    variantId: number;
+    quantity: number;
+    salePrice: number;
+  }[];
 }

@@ -45,6 +45,16 @@ export class CustomerController {
     return { success: true, data };
   }
 
+  @Post(':id/payments')
+  @ApiOperation({ summary: 'Collect payment from customer' })
+  async addPayment(
+    @Param('id', ParseIntPipe) id: number,
+    @Body() dto: { amount: number; paymentMode?: string; reference?: string; remarks?: string },
+  ) {
+    const data = await this.service.addPayment(id, dto);
+    return { success: true, message: 'Payment recorded successfully', data };
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get customer by ID' })
   async findOne(@Param('id', ParseIntPipe) id: number) {

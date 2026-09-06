@@ -50,6 +50,25 @@ async function main() {
   });
   console.log("✅ Test Admin seeded");
 
+  const newAdminPassword = await bcrypt.hash("admin123", 10);
+  await prisma.admin.upsert({
+    where: { email: "admin@example2.com" },
+    update: {
+      password: newAdminPassword,
+      name: "New Admin",
+      role: AdminRole.ADMIN,
+      isActive: true,
+    },
+    create: {
+      email: "admin@example2.com",
+      password: newAdminPassword,
+      name: "New Admin",
+      role: AdminRole.ADMIN,
+      isActive: true,
+    },
+  });
+  console.log("✅ New Admin seeded");
+
   console.log("🎉 SEED COMPLETED SUCCESSFULLY");
 }
 

@@ -99,4 +99,125 @@ export class VendorService {
     await this.findOne(id);
     return this.prisma.vendor.delete({ where: { id } });
   }
+
+  async addPayment(id: number, dto: { amount: number; paymentMode?: string; reference?: string; remarks?: string }) {
+    const vendor = await this.prisma.vendor.findUnique({ where: { id } });
+    if (!vendor) throw new NotFoundException(`Vendor #${id} not found`);
+
+    const payment = await this.prisma.vendorPayment.create({
+      data: {
+        vendorId: id,
+        amount: dto.amount,
+        paymentMode: dto.paymentMode || 'cash',
+        reference: dto.reference || null,
+        remarks: dto.remarks || null,
+      },
+    });
+
+    let unapplied = Number(dto.amount);
+    const pendingPurchases = await this.prisma.purchase.findMany({
+      where: { vendorId: id },
+      orderBy: { purchaseDate: 'asc' },
+    });
+
+    for (const p of pendingPurchases) {
+      if (unapplied <= 0) break;
+      const due = Number(p.totalAmount) - Number(p.paidAmount);
+      if (due > 0) {
+        const toPay = Math.min(unapplied, due);
+        await this.prisma.purchase.update({
+          where: { id: p.id },
+          data: { paidAmount: { increment: toPay } },
+        });
+        unapplied -= toPay;
+      }
+    }
+
+    return payment;
+  }
+
+  async getLedger(id: number) {
+    const vendor = await this.prisma.vendor.findUnique({ where: { id } });
+    if (!vendor) throw new NotFoundException(`Vendor #${id} not found`);
+
+    const [purchases, customPayments] = await Promise.all([
+      this.prisma.purchase.findMany({
+        where: { vendorId: id },
+        include: {
+          purchaseItems: {
+            include: {
+              item: {
+                include: {
+                  variant: { include: { product: true } }
+                }
+              }
+            }
+          }
+        },
+        orderBy: { purchaseDate: 'asc' }
+      }),
+      this.prisma.vendorPayment.findMany({
+        where: { vendorId: id },
+        orderBy: { paymentDate: 'asc' }
+      })
+    ]);
+
+    const totalPurchases = purchases.reduce((sum, p) => sum + Number(p.totalAmount || 0), 0);
+    const directPaid = purchases.reduce((sum, p) => sum + Number(p.paidAmount || 0), 0);
+    const customPaid = customPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const totalPaid = directPaid + customPaid;
+    const balance = totalPurchases - totalPaid;
+
+    let runningBalance = 0;
+    const ledger: any[] = [];
+
+    purchases.forEach(p => {
+      const credit = Number(p.totalAmount || 0); // Credit = we owe vendor
+      const debit = Number(p.paidAmount || 0);    // Debit = we paid vendor
+      runningBalance += (credit - debit);
+
+      const itemsDesc = p.purchaseItems.map(pi => {
+        const v = pi.item?.variant;
+        return v ? `${v.name || 'Item'} (${v.sku || 'N/A'})` : 'Purchase Item';
+      }).join(', ');
+
+      ledger.push({
+        id: `purchase-${p.id}`,
+        type: 'PURCHASE',
+        date: p.purchaseDate,
+        description: `Purchase #${p.id} (Inv: ${p.invoiceNo || 'N/A'}): ${itemsDesc || 'Items Purchased'}`,
+        debit,
+        credit,
+        paymentMode: debit > 0 ? p.paymentMode : '',
+        runningBalance
+      });
+    });
+
+    customPayments.forEach(p => {
+      const debit = Number(p.amount || 0);
+      runningBalance -= debit;
+      ledger.push({
+        id: `payment-${p.id}`,
+        type: 'PAYMENT',
+        date: p.paymentDate,
+        description: `Payment Made to Vendor${p.remarks ? ` (${p.remarks})` : ''}`,
+        debit,
+        credit: 0,
+        paymentMode: p.paymentMode,
+        runningBalance
+      });
+    });
+
+    ledger.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    return {
+      vendor,
+      summary: {
+        totalPurchases,
+        totalPaid,
+        balance,
+      },
+      ledger
+    };
+  }
 }

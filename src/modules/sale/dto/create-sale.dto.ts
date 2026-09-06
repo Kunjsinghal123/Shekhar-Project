@@ -104,12 +104,13 @@ export class CreateSaleDto {
   remarks?: string;
 
   @ApiPropertyOptional({
-    description: 'Array of items to sell (by variant and quantity)',
-    example: [{ variantId: 1, quantity: 2, salePrice: 15000 }]
+    description: 'Array of items to sell (by variant, optional vendorId, and quantity)',
+    example: [{ variantId: 1, vendorId: 2, quantity: 2, salePrice: 15000 }]
   })
   @IsOptional()
   items?: {
     variantId: number;
+    vendorId?: number;
     quantity: number;
     salePrice: number;
   }[];

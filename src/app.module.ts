@@ -32,6 +32,7 @@ import { CustomerNotesModule } from './modules/customer-notes/customer-notes.mod
 import { ExpenseCategoriesModule } from './modules/expense-categories/expense-categories.module';
 import { ExpensesModule } from './modules/other_expenses/expenses.module';
 import { InvoiceCommunicationsModule } from './modules/invoice-communications/invoice-communications.module';
+import { AuditLogModule } from './modules/audit-log/audit-log.module';
 
 @Module({
   imports: [
@@ -39,6 +40,7 @@ import { InvoiceCommunicationsModule } from './modules/invoice-communications/in
     PrismaModule,
     HealthModule,
     AuthModule,
+    AuditLogModule,
     AttributeModule,
     AttributeOptionModule,
     BrandModule,

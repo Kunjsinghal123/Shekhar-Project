@@ -121,33 +121,83 @@ export class CustomerService {
     });
   }
 
+  async addPayment(id: number, dto: { amount: number; paymentMode?: string; reference?: string; remarks?: string }) {
+    const customer = await this.prisma.customer.findUnique({ where: { id } });
+    if (!customer) throw new NotFoundException(`Customer #${id} not found`);
+
+    const payment = await this.prisma.customerPayment.create({
+      data: {
+        customerId: id,
+        amount: dto.amount,
+        paymentMode: dto.paymentMode || 'cash',
+        reference: dto.reference || null,
+        remarks: dto.remarks || null,
+      },
+    });
+
+    let unapplied = Number(dto.amount);
+    const pendingSales = await this.prisma.sale.findMany({
+      where: { customerId: id },
+      orderBy: { saleDate: 'asc' },
+    });
+
+    for (const sale of pendingSales) {
+      if (unapplied <= 0) break;
+      const due = Number(sale.grandTotal) - Number(sale.paidAmount);
+      if (due > 0) {
+        const toPay = Math.min(unapplied, due);
+        await this.prisma.sale.update({
+          where: { id: sale.id },
+          data: { paidAmount: { increment: toPay } },
+        });
+        unapplied -= toPay;
+      }
+    }
+
+    return payment;
+  }
+
   async getLedger(id: number) {
     const customer = await this.prisma.customer.findUnique({ where: { id } });
     if (!customer) throw new NotFoundException(`Customer #${id} not found`);
 
-    const sales = await this.prisma.sale.findMany({
-      where: { customerId: id },
-      include: {
-        saleItems: { 
-          include: { 
-            item: { 
-              include: { 
-                variant: { 
-                  include: { 
-                    product: true,
-                    attributeValues: { include: { option: true } }
+    const [sales, customPayments] = await Promise.all([
+      this.prisma.sale.findMany({
+        where: { customerId: id },
+        include: {
+          saleItems: { 
+            include: { 
+              item: { 
+                include: { 
+                  variant: { 
+                    include: { 
+                      product: true,
+                      attributeValues: { include: { option: true } }
+                    } 
                   } 
                 } 
               } 
             } 
-          } 
-        }
-      },
-      orderBy: { saleDate: 'asc' }
-    });
+          }
+        },
+        orderBy: { saleDate: 'asc' }
+      }),
+      this.prisma.customerPayment.findMany({
+        where: { customerId: id },
+        orderBy: { paymentDate: 'asc' }
+      })
+    ]);
+
+    const totalSales = sales.reduce((sum, s) => sum + Number(s.grandTotal || 0), 0);
+    const directSalesPaid = sales.reduce((sum, s) => sum + Number(s.paidAmount || 0), 0);
+    const customPaid = customPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    const totalPaid = directSalesPaid + customPaid;
+    const balance = totalSales - totalPaid;
 
     let runningBalance = 0;
-    const ledger = sales.map(s => {
+    const ledger: any[] = [];
+
+    sales.forEach(s => {
       const debit = Number(s.grandTotal || 0);
       const credit = Number(s.paidAmount || 0);
       runningBalance += (debit - credit);
@@ -155,24 +205,46 @@ export class CustomerService {
       const itemsDesc = s.saleItems.map(si => {
         const v = si.item?.variant;
         if (!v) return 'Item';
-        
         const attrs = v.attributeValues?.map(av => av.option?.value || av.value).filter(Boolean).join(', ');
-        return `${v.name} (${v.sku})${attrs ? ` [${attrs}]` : ''}`;
+        return `${v.name || 'Item'} (${v.sku || 'N/A'})${attrs ? ` [${attrs}]` : ''}`;
       }).join(', ');
 
-      return {
-        id: s.id,
+      ledger.push({
+        id: `sale-${s.id}`,
+        type: 'SALE',
         date: s.saleDate,
-        description: itemsDesc || 'Sale',
+        description: `Sale #${s.id}: ${itemsDesc || 'Items Sold'}`,
         debit,
         credit,
         paymentMode: credit > 0 ? s.paymentMode : '',
         runningBalance
-      };
+      });
     });
+
+    customPayments.forEach(p => {
+      const credit = Number(p.amount || 0);
+      runningBalance -= credit;
+      ledger.push({
+        id: `payment-${p.id}`,
+        type: 'PAYMENT',
+        date: p.paymentDate,
+        description: `Direct Payment Received${p.remarks ? ` (${p.remarks})` : ''}`,
+        debit: 0,
+        credit,
+        paymentMode: p.paymentMode,
+        runningBalance
+      });
+    });
+
+    ledger.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
     return {
       customer,
+      summary: {
+        totalSales,
+        totalPaid,
+        balance,
+      },
       ledger
     };
   }
