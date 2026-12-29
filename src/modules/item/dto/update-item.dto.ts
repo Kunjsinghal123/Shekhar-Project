@@ -26,9 +26,6 @@ export class UpdateItemDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1)
   variantId?: number;
 
-  @ApiPropertyOptional()
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1)
-  locationId?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -45,6 +42,11 @@ export class UpdateItemDto {
   @ApiPropertyOptional({ enum: ItemStatus })
   @IsOptional() @IsEnum(ItemStatus)
   status?: ItemStatus;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(({ value }) => (value === '' || value === null || value === undefined ? null : Number(value)))
+  customerId?: number | null;
 
   @ApiPropertyOptional({ type: [UpdateItemAttributeDto] })
   @IsOptional() @IsArray() @ValidateNested({ each: true }) @Type(() => UpdateItemAttributeDto)

@@ -15,12 +15,6 @@ class RecalculateDto {
   @IsInt()
   @Min(1)
   variantId!: number;
-
-  @ApiProperty({ example: 1 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId!: number;
 }
 
 @ApiTags('Stock Summary')
@@ -29,15 +23,12 @@ export class StockSummaryController {
   constructor(private readonly service: StockSummaryService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Get stock summary (variant + location wise)' })
-  @ApiQuery({ name: 'locationId', required: false })
+  @ApiOperation({ summary: 'Get stock summary (variant wise)' })
   @ApiQuery({ name: 'variantId',  required: false })
   async findAll(
-    @Query('locationId') locationId?: string,
     @Query('variantId')  variantId?: string,
   ) {
     const data = await this.service.findAll(
-      locationId ? Number(locationId) : undefined,
       variantId  ? Number(variantId)  : undefined,
     );
     return { success: true, count: data.length, data };
@@ -47,9 +38,9 @@ export class StockSummaryController {
   @ApiBearerAuth()
   @Post('recalculate')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Recalculate stock for a variant+location' })
+  @ApiOperation({ summary: 'Recalculate stock for a variant' })
   async recalculate(@Body() dto: RecalculateDto) {
-    const data = await this.service.recalculate(dto.variantId, dto.locationId);
+    const data = await this.service.recalculate(dto.variantId);
     return { success: true, message: 'Stock recalculated', data };
   }
 

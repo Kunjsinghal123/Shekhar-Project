@@ -1,6 +1,6 @@
 import {
   IsInt, IsOptional, IsArray, ValidateNested,
-  IsNumber, Min, IsString, IsDateString, IsEnum
+  IsNumber, Min, IsString, IsDateString, IsEnum, IsBoolean
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -26,12 +26,12 @@ export class PurchaseItemDto {
   @Min(1)
   vendorId?: number;
 
-  @ApiProperty({ example: 55000 })
+  @ApiProperty({ example: 55000, description: 'Unit cost (VAT-exclusive, or VAT-inclusive if pricesIncludeVat = true)' })
   @IsNumber()
   @Min(0)
   purchasePrice!: number;
 
-  @ApiPropertyOptional({ example: 60000 })
+  @ApiPropertyOptional({ example: 60000, description: 'Expected selling price (net)' })
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -59,14 +59,15 @@ export class CreatePurchaseDto {
   @Type(() => Number)
   @IsInt()
   @Min(1)
-  locationId?: number;
+  customerOrderId?: number;
+
 
   @ApiPropertyOptional({ example: '2025-01-01' })
   @IsOptional()
   @IsDateString()
   purchaseDate?: string;
 
-  @ApiPropertyOptional({ example: 110000 })
+  @ApiPropertyOptional({ example: 110000, description: 'Ignored when items are provided (server calculates VAT-inclusive total)' })
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -77,6 +78,16 @@ export class CreatePurchaseDto {
   @IsNumber()
   @Min(0)
   paidAmount?: number;
+
+  @ApiPropertyOptional({ description: 'true = purchasePrice already includes VAT. Default false.' })
+  @IsOptional()
+  @IsBoolean()
+  pricesIncludeVat?: boolean;
+
+  @ApiPropertyOptional({ description: 'false = no VAT charged on this purchase (e.g. buying from a private individual). Default true.' })
+  @IsOptional()
+  @IsBoolean()
+  vatApplicable?: boolean;
 
   @ApiPropertyOptional({ enum: ['cash', 'upi', 'bank', 'credit'] })
   @IsOptional()

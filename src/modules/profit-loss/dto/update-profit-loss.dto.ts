@@ -8,12 +8,6 @@ export class UpdateProfitLossDto {
   @IsString()
   date?: string;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId?: number;
 
   @ApiPropertyOptional()
   @IsOptional()

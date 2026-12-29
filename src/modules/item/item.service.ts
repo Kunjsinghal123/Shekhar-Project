@@ -15,26 +15,36 @@ export class ItemService {
           attributeValues: { include: { attribute: true, option: true } },
         },
       },
-      location:   true,
       vendor:     { select: { id: true, name: true } },
+      customer:   { select: { id: true, name: true, phone: true } },
       attributes: { include: { attribute: true } },
       purchaseItem: {
         include: {
           purchase: {
             include: {
-              vendor: { select: { id: true, name: true } }
-            }
-          }
-        }
-      }
+              vendor: { select: { id: true, name: true } },
+              customer: { select: { id: true, name: true, phone: true } },
+              customerOrder: { select: { id: true, orderNo: true, priority: true } },
+            },
+          },
+        },
+      },
+      saleItem: {
+        include: {
+          sale: {
+            include: {
+              customer: { select: { id: true, name: true, phone: true } },
+            },
+          },
+        },
+      },
     };
   }
 
-  async findAll(filters: { variantId?: number; locationId?: number; status?: string } = {}) {
+  async findAll(filters: { variantId?: number; status?: string } = {}) {
     return this.prisma.item.findMany({
       where: {
         ...(filters.variantId  && { variantId:  filters.variantId }),
-        ...(filters.locationId && { locationId: filters.locationId }),
         ...(filters.status     && { status:     filters.status as any }),
       },
       include: this.include,
@@ -70,9 +80,9 @@ export class ItemService {
       data: {
         serialNo:      finalSerialNo,
         variantId:     dto.variantId,
-        locationId:    dto.locationId    ?? null,
         purchasePrice: dto.purchasePrice ?? null,
         salePrice:     dto.salePrice     ?? null,
+        customerId:    dto.customerId    ?? null,
         status:        dto.status        ?? 'IN_STOCK',
         attributes: attributeEntries.length
           ? {
@@ -105,9 +115,9 @@ export class ItemService {
       data: {
         ...(dto.serialNo      !== undefined && { serialNo:      dto.serialNo }),
         ...(dto.variantId     !== undefined && { variantId:     dto.variantId }),
-        ...(dto.locationId    !== undefined && { locationId:    dto.locationId }),
         ...(dto.purchasePrice !== undefined && { purchasePrice: dto.purchasePrice }),
         ...(dto.salePrice     !== undefined && { salePrice:     dto.salePrice }),
+        ...(dto.customerId    !== undefined && { customerId:    dto.customerId }),
         ...(dto.status        !== undefined && { status:        dto.status }),
       },
       include: this.include,

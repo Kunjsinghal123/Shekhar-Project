@@ -77,6 +77,7 @@ export class ProductService {
         slug,
         description: dto.description ?? null,
         basePrice:   dto.basePrice   ?? null,
+        ...(dto.vatRate !== undefined && { vatRate: dto.vatRate }),
         status:      dto.status      ?? 'active',
         attributes: dto.attributes?.length
           ? {
@@ -105,6 +106,7 @@ export class ProductService {
         ...(dto.name        !== undefined && { name:        dto.name }),
         ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.basePrice   !== undefined && { basePrice:   dto.basePrice }),
+        ...(dto.vatRate     !== undefined && { vatRate:     dto.vatRate }),
         ...(dto.status      !== undefined && { status:      dto.status }),
       },
       include: this.include,

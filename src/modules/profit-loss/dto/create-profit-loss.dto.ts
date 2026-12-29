@@ -7,12 +7,6 @@ export class CreateProfitLossDto {
   @IsString()
   date!: string;
 
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId?: number;
 
   @ApiPropertyOptional({ example: 50000 })
   @IsOptional()

@@ -25,16 +25,13 @@ export class ProfitLossController {
 
   @Get()
   @ApiOperation({ summary: 'Get all P&L records' })
-  @ApiQuery({ name: 'locationId', required: false })
   @ApiQuery({ name: 'fromDate',   required: false })
   @ApiQuery({ name: 'toDate',     required: false })
   async findAll(
-    @Query('locationId') locationId?: string,
     @Query('fromDate')   fromDate?: string,
     @Query('toDate')     toDate?: string,
   ) {
     const data = await this.service.findAll(
-      locationId ? Number(locationId) : undefined,
       fromDate,
       toDate,
     );
@@ -45,13 +42,11 @@ export class ProfitLossController {
   @ApiOperation({ summary: 'Auto-calculate P&L for date range' })
   @ApiQuery({ name: 'fromDate',   required: true })
   @ApiQuery({ name: 'toDate',     required: true })
-  @ApiQuery({ name: 'locationId', required: false })
   async calculate(
     @Query('fromDate')   fromDate: string,
     @Query('toDate')     toDate: string,
-    @Query('locationId') locationId?: string,
   ) {
-    const data = await this.service.calculate(fromDate, toDate, locationId ? Number(locationId) : undefined);
+    const data = await this.service.calculate(fromDate, toDate);
     return { success: true, data };
   }
 

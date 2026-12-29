@@ -24,12 +24,6 @@ export class CreateInvoiceDto {
   @Min(1)
   customerId!: number;
 
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId?: number;
 
   @ApiPropertyOptional({ example: 1000 })
   @IsOptional()

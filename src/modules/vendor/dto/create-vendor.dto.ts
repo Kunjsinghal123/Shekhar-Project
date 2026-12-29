@@ -41,18 +41,11 @@ export class CreateVendorDto {
   @IsEnum(VendorType)
   type?: VendorType;
 
-  @ApiPropertyOptional({ example: '22AAAAA0000A1Z5' })
+  @ApiPropertyOptional({ example: 'GB123456789', description: 'VAT registration number' })
   @IsOptional()
   @IsString()
-  @MaxLength(15)
-  gstNo?: string;
-
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId?: number;
+  @MaxLength(20)
+  vatNo?: string;
 
   @ApiPropertyOptional({ enum: ['active', 'inactive'], example: 'active' })
   @IsOptional()

@@ -1,5 +1,5 @@
 import {
-  IsInt, IsOptional, IsNumber, IsString, IsEnum, Min,
+  IsInt, IsOptional, IsNumber, IsString, IsEnum, IsBoolean, Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -13,17 +13,16 @@ export class UpdateSaleDto {
   @Min(1)
   customerId?: number;
 
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId?: number;
 
   @ApiPropertyOptional({ example: '2026-05-25' })
   @IsOptional()
   @IsString()
   saleDate?: string;
+
+  @ApiPropertyOptional({ description: 'true = item salePrice already includes VAT' })
+  @IsOptional()
+  @IsBoolean()
+  pricesIncludeVat?: boolean;
 
   @ApiPropertyOptional({ example: 65000 })
   @IsOptional()
@@ -82,6 +81,7 @@ export class UpdateSaleDto {
   @IsOptional()
   items?: {
     variantId: number;
+    vendorId?: number;
     quantity: number;
     salePrice: number;
   }[];

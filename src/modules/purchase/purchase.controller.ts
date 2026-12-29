@@ -17,7 +17,6 @@ export class PurchaseController {
 
   @Get()
   @ApiQuery({ name: 'vendorId',   required: false, type: Number })
-  @ApiQuery({ name: 'locationId', required: false, type: Number })
   @ApiQuery({ name: 'status',     required: false, type: String })
   @ApiQuery({ name: 'variantId',  required: false, type: Number })
   @ApiQuery({ name: 'limit',      required: false, type: Number })
@@ -25,7 +24,6 @@ export class PurchaseController {
   @ApiQuery({ name: 'toDate',     required: false, type: String })
   async findAll(
     @Query('vendorId')   vendorId?:   string,
-    @Query('locationId') locationId?: string,
     @Query('status')     status?:     string,
     @Query('variantId')  variantId?:  string,
     @Query('limit')      limit?:      string,
@@ -34,7 +32,6 @@ export class PurchaseController {
   ) {
     const data = await this.service.findAll({
       vendorId:   vendorId   ? +vendorId   : undefined,
-      locationId: locationId ? +locationId : undefined,
       status,
       variantId:  variantId  ? +variantId  : undefined,
       limit:      limit      ? +limit      : undefined,

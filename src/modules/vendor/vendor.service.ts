@@ -9,7 +9,6 @@ export class VendorService {
 
   private get include() {
     return {
-      location: { select: { id: true, name: true } },
       _count:   { select: { purchases: true } },
     };
   }
@@ -39,11 +38,6 @@ export class VendorService {
   }
 
   async create(dto: CreateVendorDto) {
-    if (dto.locationId) {
-      const loc = await this.prisma.location.findUnique({ where: { id: dto.locationId } });
-      if (!loc) throw new NotFoundException(`Location #${dto.locationId} not found`);
-    }
-
     return this.prisma.vendor.create({
       data: {
         name:       dto.name,
@@ -51,8 +45,7 @@ export class VendorService {
         email:      dto.email      ?? null,
         address:    dto.address    ?? null,
         type:       dto.type       ?? 'BULK',
-        gstNo:      dto.gstNo      ?? null,
-        locationId: dto.locationId ?? null,
+        vatNo:      dto.vatNo      ?? null,
         status:     dto.status     ?? 'active',
       },
       include: this.include,
@@ -62,11 +55,6 @@ export class VendorService {
   async update(id: number, dto: UpdateVendorDto) {
     await this.findOne(id);
 
-    if (dto.locationId) {
-      const loc = await this.prisma.location.findUnique({ where: { id: dto.locationId } });
-      if (!loc) throw new NotFoundException(`Location #${dto.locationId} not found`);
-    }
-
     return this.prisma.vendor.update({
       where: { id },
       data: {
@@ -75,8 +63,7 @@ export class VendorService {
         ...(dto.email      !== undefined && { email:      dto.email }),
         ...(dto.address    !== undefined && { address:    dto.address }),
         ...(dto.type       !== undefined && { type:       dto.type }),
-        ...(dto.gstNo      !== undefined && { gstNo:      dto.gstNo }),
-        ...(dto.locationId !== undefined && { locationId: dto.locationId ?? null }),
+        ...(dto.vatNo      !== undefined && { vatNo:      dto.vatNo }),
         ...(dto.status     !== undefined && { status:     dto.status }),
       },
       include: this.include,
@@ -148,7 +135,12 @@ export class VendorService {
             include: {
               item: {
                 include: {
-                  variant: { include: { product: true } }
+                  variant: {
+                    include: {
+                      product: true,
+                      attributeValues: { include: { option: true } }
+                    }
+                  }
                 }
               }
             }
@@ -162,6 +154,7 @@ export class VendorService {
       })
     ]);
 
+    // totalAmount is VAT-inclusive — that is what we actually owe the vendor
     const totalPurchases = purchases.reduce((sum, p) => sum + Number(p.totalAmount || 0), 0);
     const directPaid = purchases.reduce((sum, p) => sum + Number(p.paidAmount || 0), 0);
     const customPaid = customPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
@@ -176,10 +169,23 @@ export class VendorService {
       const debit = Number(p.paidAmount || 0);    // Debit = we paid vendor
       runningBalance += (credit - debit);
 
-      const itemsDesc = p.purchaseItems.map(pi => {
+      const itemCounts = new Map<string, number>();
+      p.purchaseItems.forEach(pi => {
         const v = pi.item?.variant;
-        return v ? `${v.name || 'Item'} (${v.sku || 'N/A'})` : 'Purchase Item';
-      }).join(', ');
+        if (!v) {
+          const qty = pi.quantity || 1;
+          itemCounts.set('Purchase Item', (itemCounts.get('Purchase Item') || 0) + qty);
+          return;
+        }
+        const attrs = v.attributeValues?.map(av => av.option?.value || av.value).filter(Boolean).join(', ');
+        const label = `${v.name || 'Item'} (${v.sku || 'N/A'})${attrs ? ` [${attrs}]` : ''}`;
+        const qty = pi.quantity || 1;
+        itemCounts.set(label, (itemCounts.get(label) || 0) + qty);
+      });
+
+      const itemsDesc = Array.from(itemCounts.entries())
+        .map(([name, count]) => (count > 1 ? `${name} × ${count}` : name))
+        .join(', ');
 
       ledger.push({
         id: `purchase-${p.id}`,

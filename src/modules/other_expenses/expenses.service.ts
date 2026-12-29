@@ -10,7 +10,6 @@ export class ExpensesService {
   private get include() {
     return {
       category: { select: { id: true, name: true } },
-      location: { select: { id: true, name: true } },
       admin:    { select: { id: true, name: true, email: true } },
     };
   }
@@ -19,15 +18,9 @@ export class ExpensesService {
     const cat = await this.prisma.expenseCategory.findUnique({ where: { id: dto.categoryId } });
     if (!cat) throw new NotFoundException(`ExpenseCategory #${dto.categoryId} not found`);
 
-    if (dto.locationId) {
-      const loc = await this.prisma.location.findUnique({ where: { id: dto.locationId } });
-      if (!loc) throw new NotFoundException(`Location #${dto.locationId} not found`);
-    }
-
     return this.prisma.otherExpense.create({
       data: {
         categoryId:  dto.categoryId,
-        locationId:  dto.locationId  ?? null,
         adminId:     dto.adminId     ?? null,
         amount:      dto.amount,
         description: dto.description ?? null,
@@ -37,10 +30,9 @@ export class ExpensesService {
     });
   }
 
-  async findAll(locationId?: number, categoryId?: number, fromDate?: string, toDate?: string) {
+  async findAll(categoryId?: number, fromDate?: string, toDate?: string) {
     return this.prisma.otherExpense.findMany({
       where: {
-        ...(locationId && { locationId }),
         ...(categoryId && { categoryId }),
         ...(fromDate || toDate
           ? {
@@ -73,16 +65,10 @@ export class ExpensesService {
       if (!cat) throw new NotFoundException(`ExpenseCategory #${dto.categoryId} not found`);
     }
 
-    if (dto.locationId) {
-      const loc = await this.prisma.location.findUnique({ where: { id: dto.locationId } });
-      if (!loc) throw new NotFoundException(`Location #${dto.locationId} not found`);
-    }
-
     return this.prisma.otherExpense.update({
       where: { id },
       data: {
         ...(dto.categoryId  !== undefined && { categoryId:  dto.categoryId }),
-        ...(dto.locationId  !== undefined && { locationId:  dto.locationId ?? null }),
         ...(dto.amount      !== undefined && { amount:      dto.amount }),
         ...(dto.description !== undefined && { description: dto.description }),
         ...(dto.date        !== undefined && { date:        new Date(dto.date) }),
@@ -96,8 +82,8 @@ export class ExpensesService {
     return this.prisma.otherExpense.delete({ where: { id } });
   }
 
-  async summary(locationId?: number, fromDate?: string, toDate?: string) {
-    const expenses = await this.findAll(locationId, undefined, fromDate, toDate);
+  async summary(fromDate?: string, toDate?: string) {
+    const expenses = await this.findAll(undefined, fromDate, toDate);
     const total = expenses.reduce((s, e) => s + Number(e.amount), 0);
     return { total, count: expenses.length, expenses };
   }

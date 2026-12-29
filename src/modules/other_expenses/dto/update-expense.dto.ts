@@ -10,12 +10,6 @@ export class UpdateExpenseDto {
   @Min(1)
   categoryId?: number;
 
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId?: number;
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -1,5 +1,5 @@
 import {
-  IsInt, IsOptional, IsNumber, IsString, Min, ValidateNested, IsArray
+  IsInt, IsOptional, IsNumber, IsString, IsBoolean, Min, ValidateNested, IsArray
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiPropertyOptional } from '@nestjs/swagger';
@@ -22,7 +22,7 @@ export class UpdatePurchaseDto {
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  locationId?: number;
+  customerOrderId?: number;
 
   @ApiPropertyOptional()
   @IsOptional()
@@ -34,7 +34,7 @@ export class UpdatePurchaseDto {
   @IsString()
   invoiceNo?: string;
 
-  @ApiPropertyOptional()
+  @ApiPropertyOptional({ description: 'Ignored when items are provided' })
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -45,6 +45,16 @@ export class UpdatePurchaseDto {
   @IsNumber()
   @Min(0)
   paidAmount?: number;
+
+  @ApiPropertyOptional({ description: 'true = purchasePrice already includes VAT' })
+  @IsOptional()
+  @IsBoolean()
+  pricesIncludeVat?: boolean;
+
+  @ApiPropertyOptional({ description: 'false = no VAT on this purchase' })
+  @IsOptional()
+  @IsBoolean()
+  vatApplicable?: boolean;
 
   @ApiPropertyOptional()
   @IsOptional()

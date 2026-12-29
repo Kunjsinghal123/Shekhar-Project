@@ -31,16 +31,13 @@ export class SaleController {
 
   @Get('summary')
   @ApiOperation({ summary: 'Get sales summary (revenue, paid, due)' })
-  @ApiQuery({ name: 'locationId', required: false })
   @ApiQuery({ name: 'fromDate',   required: false, example: '2026-05-01' })
   @ApiQuery({ name: 'toDate',     required: false, example: '2026-05-31' })
   async summary(
-    @Query('locationId') locationId?: string,
     @Query('fromDate')   fromDate?: string,
     @Query('toDate')     toDate?: string,
   ) {
     const data = await this.service.summary(
-      locationId ? Number(locationId) : undefined,
       fromDate,
       toDate,
     );
@@ -52,7 +49,6 @@ export class SaleController {
   @Get()
   @ApiOperation({ summary: 'Get all sales' })
   @ApiQuery({ name: 'customerId',    required: false })
-  @ApiQuery({ name: 'locationId',    required: false })
   @ApiQuery({ name: 'status',        required: false, enum: SaleStatus })
   @ApiQuery({ name: 'invoiceStatus', required: false, enum: InvoiceStatus })
   @ApiQuery({ name: 'fromDate',      required: false, example: '2026-05-01' })
@@ -61,7 +57,6 @@ export class SaleController {
   @ApiQuery({ name: 'limit',         required: false })
   async findAll(
     @Query('customerId')    customerId?: string,
-    @Query('locationId')    locationId?: string,
     @Query('status')        status?: string,
     @Query('invoiceStatus') invoiceStatus?: string,
     @Query('fromDate')      fromDate?: string,
@@ -71,7 +66,6 @@ export class SaleController {
   ) {
     const data = await this.service.findAll({
       customerId:    customerId ? Number(customerId) : undefined,
-      locationId:    locationId ? Number(locationId) : undefined,
       status,
       invoiceStatus,
       fromDate,

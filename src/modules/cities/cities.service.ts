@@ -10,7 +10,6 @@ export class CitiesService {
   private get include() {
     return {
       state: { select: { id: true, name: true, code: true } },
-      _count: { select: { locations: true } },
     };
   }
 

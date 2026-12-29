@@ -13,7 +13,6 @@ import { CmsModule } from './modules/cms/cms.module';
 import { CustomerModule } from './modules/customer/customer.module';
 import { CitiesModule } from './modules/cities/cities.module';
 import { ItemModule } from './modules/item/item.module';
-import { LocationsModule } from './modules/locations/locations.module';
 import { ModelModule } from './modules/model/model.module';
 import { ProductModule } from './modules/product/product.module';
 import { VariantModule } from './modules/variant/variant.module';
@@ -21,6 +20,7 @@ import { VendorModule } from './modules/vendor/vendor.module';
 import { PurchaseModule } from './modules/purchase/purchase.module';
 import { SaleModule } from './modules/sale/sale.module';
 import { StatesModule } from './modules/states/states.module';
+import { CustomerOrdersModule } from './modules/customer-orders/customer-orders.module';
 
 import { EmployeesModule } from './modules/employees/employees.module';
 import { AttendanceModule } from './modules/attendance/attendance.module';
@@ -49,7 +49,6 @@ import { AuditLogModule } from './modules/audit-log/audit-log.module';
     CustomerModule,
     CitiesModule,
     ItemModule,
-    LocationsModule,
     ModelModule,
     ProductModule,
     VariantModule,
@@ -57,6 +56,7 @@ import { AuditLogModule } from './modules/audit-log/audit-log.module';
     PurchaseModule,
     SaleModule,
     StatesModule,
+    CustomerOrdersModule,
     EmployeesModule,
     AttendanceModule,
     StockSummaryModule,

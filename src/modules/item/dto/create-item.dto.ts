@@ -35,12 +35,6 @@ export class CreateItemDto {
   @Min(1)
   variantId!: number;
 
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId?: number;
 
   @ApiPropertyOptional({ example: 55000 })
   @IsOptional()
@@ -55,6 +49,13 @@ export class CreateItemDto {
   @IsNumber({ allowNaN: false, allowInfinity: false })
   @Min(0)
   salePrice?: number;
+
+  @ApiPropertyOptional({ example: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  customerId?: number;
 
 
 

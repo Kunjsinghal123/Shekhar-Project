@@ -202,12 +202,21 @@ export class CustomerService {
       const credit = Number(s.paidAmount || 0);
       runningBalance += (debit - credit);
 
-      const itemsDesc = s.saleItems.map(si => {
+      const itemCounts = new Map<string, number>();
+      s.saleItems.forEach(si => {
         const v = si.item?.variant;
-        if (!v) return 'Item';
+        if (!v) {
+          itemCounts.set('Item', (itemCounts.get('Item') || 0) + 1);
+          return;
+        }
         const attrs = v.attributeValues?.map(av => av.option?.value || av.value).filter(Boolean).join(', ');
-        return `${v.name || 'Item'} (${v.sku || 'N/A'})${attrs ? ` [${attrs}]` : ''}`;
-      }).join(', ');
+        const label = `${v.name || 'Item'} (${v.sku || 'N/A'})${attrs ? ` [${attrs}]` : ''}`;
+        itemCounts.set(label, (itemCounts.get(label) || 0) + 1);
+      });
+
+      const itemsDesc = Array.from(itemCounts.entries())
+        .map(([name, count]) => (count > 1 ? `${name} × ${count}` : name))
+        .join(', ');
 
       ledger.push({
         id: `sale-${s.id}`,

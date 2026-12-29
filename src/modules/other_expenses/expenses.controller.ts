@@ -25,18 +25,15 @@ export class ExpensesController {
 
   @Get()
   @ApiOperation({ summary: 'Get all expenses' })
-  @ApiQuery({ name: 'locationId', required: false })
   @ApiQuery({ name: 'categoryId', required: false })
   @ApiQuery({ name: 'fromDate',   required: false })
   @ApiQuery({ name: 'toDate',     required: false })
   async findAll(
-    @Query('locationId') locationId?: string,
     @Query('categoryId') categoryId?: string,
     @Query('fromDate')   fromDate?: string,
     @Query('toDate')     toDate?: string,
   ) {
     const data = await this.service.findAll(
-      locationId ? Number(locationId) : undefined,
       categoryId ? Number(categoryId) : undefined,
       fromDate,
       toDate,
@@ -46,16 +43,13 @@ export class ExpensesController {
 
   @Get('summary')
   @ApiOperation({ summary: 'Get expense summary/total' })
-  @ApiQuery({ name: 'locationId', required: false })
   @ApiQuery({ name: 'fromDate',   required: false })
   @ApiQuery({ name: 'toDate',     required: false })
   async summary(
-    @Query('locationId') locationId?: string,
     @Query('fromDate')   fromDate?: string,
     @Query('toDate')     toDate?: string,
   ) {
     const data = await this.service.summary(
-      locationId ? Number(locationId) : undefined,
       fromDate,
       toDate,
     );

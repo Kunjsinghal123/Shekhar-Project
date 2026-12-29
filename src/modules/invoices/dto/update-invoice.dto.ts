@@ -4,12 +4,6 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { InvoiceStatus } from './create-invoice.dto';
 
 export class UpdateInvoiceDto {
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId?: number;
 
   @ApiPropertyOptional()
   @IsOptional()

@@ -5,12 +5,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class StockSummaryService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Get stock count grouped by variant + location */
-  async findAll(locationId?: number, variantId?: number) {
+  /** Get stock count grouped by variant */
+  async findAll(variantId?: number) {
     return this.prisma.stockSummary.findMany({
       where: {
-        ...(locationId && { locationId }),
-        ...(variantId  && { variantId }),
+        ...(variantId && { variantId }),
       },
       include: {
         variant: {
@@ -18,25 +17,23 @@ export class StockSummaryService {
             product: { include: { brand: true } },
           },
         },
-        location: { select: { id: true, name: true } },
       },
-      orderBy: [{ locationId: 'asc' }, { variantId: 'asc' }],
+      orderBy: { variantId: 'asc' },
     });
   }
 
-  /** Recalculate and upsert stock summary for a variant+location */
-  async recalculate(variantId: number, locationId: number) {
+  /** Recalculate and upsert stock summary for a variant */
+  async recalculate(variantId: number) {
     const count = await this.prisma.item.count({
-      where: { variantId, locationId, status: 'IN_STOCK' },
+      where: { variantId, status: 'IN_STOCK' },
     });
 
     return this.prisma.stockSummary.upsert({
-      where: { variantId_locationId: { variantId, locationId } },
+      where: { variantId },
       update: { quantity: count, updatedAt: new Date() },
-      create: { variantId, locationId, quantity: count },
+      create: { variantId, quantity: count },
       include: {
-        variant:  { include: { product: true } },
-        location: { select: { id: true, name: true } },
+        variant: { include: { product: true } },
       },
     });
   }
@@ -44,26 +41,21 @@ export class StockSummaryService {
   /** Recalculate ALL stock summaries (heavy — use sparingly) */
   async recalculateAll() {
     const items = await this.prisma.item.groupBy({
-      by: ['variantId', 'locationId'],
-      where: { status: 'IN_STOCK', locationId: { not: null } },
+      by: ['variantId'],
+      where: { status: 'IN_STOCK' },
       _count: { id: true },
     });
 
     const results = [];
     for (const item of items) {
-      if (!item.locationId) continue;
       const r = await this.prisma.stockSummary.upsert({
         where: {
-          variantId_locationId: {
-            variantId:  item.variantId,
-            locationId: item.locationId,
-          },
+          variantId: item.variantId,
         },
         update: { quantity: item._count.id, updatedAt: new Date() },
         create: {
-          variantId:  item.variantId,
-          locationId: item.locationId,
-          quantity:   item._count.id,
+          variantId: item.variantId,
+          quantity:  item._count.id,
         },
       });
       results.push(r);

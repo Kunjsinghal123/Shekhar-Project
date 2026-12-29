@@ -25,14 +25,11 @@ export class InvoicesController {
 
   @Get()
   @ApiOperation({ summary: 'Get all invoices' })
-  @ApiQuery({ name: 'locationId', required: false })
   @ApiQuery({ name: 'status', required: false, enum: ['DRAFT', 'SENT', 'PAID', 'CANCELLED'] })
   async findAll(
-    @Query('locationId') locationId?: string,
     @Query('status') status?: string,
   ) {
     const data = await this.service.findAll(
-      locationId ? Number(locationId) : undefined,
       status,
     );
     return { success: true, count: data.length, data };

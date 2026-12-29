@@ -9,12 +9,6 @@ export class CreateExpenseDto {
   @Min(1)
   categoryId!: number;
 
-  @ApiPropertyOptional({ example: 1 })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId?: number;
 
   @ApiPropertyOptional({ example: 1 })
   @IsOptional()

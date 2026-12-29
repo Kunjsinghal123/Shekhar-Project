@@ -1,5 +1,5 @@
 import {
-  IsInt, IsOptional, IsNumber, IsString, IsEnum, Min,
+  IsInt, IsOptional, IsNumber, IsString, IsEnum, IsBoolean, Min,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
@@ -35,11 +35,6 @@ export class CreateSaleDto {
   @Min(1)
   customerId?: number;
 
-  @ApiProperty({ example: 1, description: 'Location ID' })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId!: number;
 
   @ApiPropertyOptional({ example: 1, description: 'Admin/Staff ID' })
   @IsOptional()
@@ -52,29 +47,38 @@ export class CreateSaleDto {
   @IsString()
   saleDate!: string;
 
-  /* Financials */
-  @ApiPropertyOptional({ example: 65000 })
+  @ApiPropertyOptional({
+    example: false,
+    description: 'true = item salePrice already includes VAT. Default false (prices are VAT-exclusive).',
+  })
+  @IsOptional()
+  @IsBoolean()
+  pricesIncludeVat?: boolean;
+
+  /* Financials — when `items` are sent, subtotal/taxAmount/grandTotal are calculated by the server */
+  @ApiPropertyOptional({ example: 65000, description: 'Ignored when items are provided (server calculates)' })
   @IsOptional()
   @IsNumber()
   @Min(0)
   subtotal?: number;
 
-  @ApiPropertyOptional({ example: 0 })
+  @ApiPropertyOptional({ example: 0, description: 'VAT amount. Ignored when items are provided (server calculates)' })
   @IsOptional()
   @IsNumber()
   @Min(0)
   taxAmount?: number;
 
-  @ApiPropertyOptional({ example: 500 })
+  @ApiPropertyOptional({ example: 500, description: 'Discount, in the same basis as item prices (net, or gross if pricesIncludeVat)' })
   @IsOptional()
   @IsNumber()
   @Min(0)
   discountAmount?: number;
 
-  @ApiProperty({ example: 64500 })
+  @ApiPropertyOptional({ example: 64500, description: 'Ignored when items are provided (server calculates)' })
+  @IsOptional()
   @IsNumber()
   @Min(0)
-  grandTotal!: number;
+  grandTotal?: number;
 
   @ApiPropertyOptional({ example: 64500 })
   @IsOptional()

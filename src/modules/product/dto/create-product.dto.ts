@@ -1,4 +1,4 @@
-import { IsString, IsNotEmpty, IsInt, IsOptional, IsArray, ValidateNested, IsNumber, Min } from 'class-validator';
+import { IsString, IsNotEmpty, IsInt, IsOptional, IsArray, ValidateNested, IsNumber, Min, Max } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
@@ -50,6 +50,14 @@ export class CreateProductDto {
   @IsNumber()
   @Min(0)
   basePrice?: number;
+
+  @ApiPropertyOptional({ example: 20, description: 'VAT rate in %. Defaults to 20. Use 0 for zero-rated items.' })
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(0)
+  @Max(100)
+  vatRate?: number;
 
   @ApiPropertyOptional({ example: 'active', enum: ['active', 'inactive'] })
   @IsOptional()

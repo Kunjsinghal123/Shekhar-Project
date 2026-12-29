@@ -5,16 +5,9 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class DailySalesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private get include() {
-    return {
-      location: { select: { id: true, name: true } },
-    };
-  }
-
-  async findAll(locationId?: number, fromDate?: string, toDate?: string) {
+  async findAll(fromDate?: string, toDate?: string) {
     return this.prisma.dailySale.findMany({
       where: {
-        ...(locationId && { locationId }),
         ...(fromDate || toDate
           ? {
               date: {
@@ -24,7 +17,6 @@ export class DailySalesService {
             }
           : {}),
       },
-      include: this.include,
       orderBy: { date: 'desc' },
     });
   }
@@ -32,24 +24,21 @@ export class DailySalesService {
   async findOne(id: number) {
     const record = await this.prisma.dailySale.findUnique({
       where: { id },
-      include: this.include,
     });
     if (!record) throw new NotFoundException(`DailySale #${id} not found`);
     return record;
   }
 
-  async findByDate(date: string, locationId?: number) {
-    return this.prisma.dailySale.findMany({
+  async findByDate(date: string) {
+    return this.prisma.dailySale.findUnique({
       where: {
         date: new Date(date),
-        ...(locationId && { locationId }),
       },
-      include: this.include,
     });
   }
 
   /** Aggregate today's sales and upsert into daily_sales */
-  async aggregateForDate(date: string, locationId: number) {
+  async aggregateForDate(date: string) {
     const from = new Date(date);
     from.setHours(0, 0, 0, 0);
     const to = new Date(date);
@@ -57,7 +46,6 @@ export class DailySalesService {
 
     const sales = await this.prisma.sale.findMany({
       where: {
-        locationId,
         createdAt: { gte: from, lte: to },
       },
       include: { payments: true },
@@ -69,20 +57,15 @@ export class DailySalesService {
 
     return this.prisma.dailySale.upsert({
       where: {
-        date_locationId: {
-          date: new Date(date),
-          locationId,
-        },
+        date: new Date(date),
       },
       update: { totalSales, totalOrders, totalPayments },
       create: {
         date:        new Date(date),
-        locationId,
         totalSales,
         totalOrders,
         totalPayments,
       },
-      include: this.include,
     });
   }
 }

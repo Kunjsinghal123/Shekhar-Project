@@ -13,12 +13,6 @@ class AggregateDto {
   @ApiProperty({ example: '2026-05-24' })
   @IsString()
   date!: string;
-
-  @ApiProperty({ example: 1 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  locationId!: number;
 }
 
 @ApiTags('Daily Sales')
@@ -30,16 +24,13 @@ export class DailySalesController {
 
   @Get()
   @ApiOperation({ summary: 'Get all daily sales records' })
-  @ApiQuery({ name: 'locationId', required: false })
   @ApiQuery({ name: 'fromDate',   required: false, example: '2026-05-01' })
   @ApiQuery({ name: 'toDate',     required: false, example: '2026-05-31' })
   async findAll(
-    @Query('locationId') locationId?: string,
     @Query('fromDate')   fromDate?: string,
     @Query('toDate')     toDate?: string,
   ) {
     const data = await this.service.findAll(
-      locationId ? Number(locationId) : undefined,
       fromDate,
       toDate,
     );
@@ -55,9 +46,9 @@ export class DailySalesController {
 
   @Post('aggregate')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Aggregate sales for a date + location' })
+  @ApiOperation({ summary: 'Aggregate sales for a date' })
   async aggregate(@Body() dto: AggregateDto) {
-    const data = await this.service.aggregateForDate(dto.date, dto.locationId);
+    const data = await this.service.aggregateForDate(dto.date);
     return { success: true, message: 'Aggregated successfully', data };
   }
 }

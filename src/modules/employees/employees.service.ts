@@ -7,19 +7,11 @@ import { UpdateEmployeeDto } from './dto/update-employee.dto';
 export class EmployeesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private get include() {
-    return {
-      location: { select: { id: true, name: true } },
-    };
-  }
-
-  async findAll(locationId?: number, status?: string) {
+  async findAll(status?: string) {
     return this.prisma.employee.findMany({
       where: {
-        ...(locationId && { locationId }),
-        ...(status     && { status }),
+        ...(status && { status }),
       },
-      include: this.include,
       orderBy: { createdAt: 'desc' },
     });
   }
@@ -27,7 +19,6 @@ export class EmployeesService {
   async findOne(id: number) {
     const emp = await this.prisma.employee.findUnique({
       where: { id },
-      include: this.include,
     });
     if (!emp) throw new NotFoundException(`Employee #${id} not found`);
     return emp;
@@ -51,10 +42,8 @@ export class EmployeesService {
         designation:  dto.designation ?? null,
         salary:       dto.salary      ?? null,
         joiningDate:  dto.joiningDate ? new Date(dto.joiningDate) : null,
-        locationId:   dto.locationId  ?? null,
         status:       dto.status      ?? 'active',
       },
-      include: this.include,
     });
   }
 
@@ -81,10 +70,8 @@ export class EmployeesService {
         ...(dto.joiningDate  !== undefined && {
           joiningDate: dto.joiningDate ? new Date(dto.joiningDate) : null,
         }),
-        ...(dto.locationId   !== undefined && { locationId:   dto.locationId ?? null }),
         ...(dto.status       !== undefined && { status:       dto.status }),
       },
-      include: this.include,
     });
   }
 

@@ -20,7 +20,6 @@ export class InvoicesService {
         },
       },
       customer: { select: { id: true, name: true, phone: true, email: true, address: true } },
-      location: { select: { id: true, name: true, address: true } },
       communications: true,
     };
   }
@@ -32,11 +31,6 @@ export class InvoicesService {
     const customer = await this.prisma.customer.findUnique({ where: { id: dto.customerId } });
     if (!customer) throw new NotFoundException(`Customer #${dto.customerId} not found`);
 
-    if (dto.locationId) {
-      const loc = await this.prisma.location.findUnique({ where: { id: dto.locationId } });
-      if (!loc) throw new NotFoundException(`Location #${dto.locationId} not found`);
-    }
-
     // Use provided invoice number only if it's a non-empty string after trimming;
     // otherwise auto-generate — this guards against the frontend sending ''
     const invoiceNumber =
@@ -44,15 +38,16 @@ export class InvoicesService {
         ? dto.invoiceNumber.trim()
         : await this.generateInvoiceNumber();
 
+    // Totals default to the VAT-calculated figures stored on the sale
     return this.prisma.invoice.create({
       data: {
         saleId:         dto.saleId,
         customerId:     dto.customerId,
-        locationId:     dto.locationId     ?? null,
-        subtotal:       dto.subtotal       ?? 0,
-        taxAmount:      dto.taxAmount      ?? 0,
-        discountAmount: dto.discountAmount ?? 0,
-        grandTotal:     dto.grandTotal     ?? 0,
+        invoiceDate:    sale.saleDate,
+        subtotal:       dto.subtotal       ?? sale.subtotal,
+        taxAmount:      dto.taxAmount      ?? sale.taxAmount,
+        discountAmount: dto.discountAmount ?? sale.discountAmount,
+        grandTotal:     dto.grandTotal     ?? sale.grandTotal,
         status:         dto.status         ?? 'DRAFT',
         invoiceNumber,
         notes:          dto.notes          ?? null,
@@ -61,11 +56,10 @@ export class InvoicesService {
     });
   }
 
-  async findAll(locationId?: number, status?: string) {
+  async findAll(status?: string) {
     return this.prisma.invoice.findMany({
       where: {
-        ...(locationId && { locationId }),
-        ...(status     && { status }),
+        ...(status && { status }),
       },
       orderBy: { createdAt: 'desc' },
       include: this.include,
@@ -84,15 +78,9 @@ export class InvoicesService {
   async update(id: number, dto: UpdateInvoiceDto) {
     await this.findOne(id);
 
-    if (dto.locationId) {
-      const loc = await this.prisma.location.findUnique({ where: { id: dto.locationId } });
-      if (!loc) throw new NotFoundException(`Location #${dto.locationId} not found`);
-    }
-
     return this.prisma.invoice.update({
       where: { id },
       data: {
-        ...(dto.locationId     !== undefined && { locationId:     dto.locationId     ?? null }),
         ...(dto.subtotal       !== undefined && { subtotal:       dto.subtotal }),
         ...(dto.taxAmount      !== undefined && { taxAmount:      dto.taxAmount }),
         ...(dto.discountAmount !== undefined && { discountAmount: dto.discountAmount }),
